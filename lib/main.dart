@@ -82,7 +82,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height:22),
             Text(existing==null?'New transaction':'Edit transaction',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w700,letterSpacing:-.5)),
             const SizedBox(height:18),
-            SegmentedButton<bool>(showSelectedIcon:false,segments:const [ButtonSegment(value:false,label:Text('Expense')),ButtonSegment(value:true,label:Text('Income'))],selected:{inc},onSelectionChanged:(v)=>refresh(()=>{inc=v.first,category=inc?'Salary':'Food'})),
+            SegmentedButton<bool>(showSelectedIcon:false,segments:const [ButtonSegment(value:false,label:Text('Expense')),ButtonSegment(value:true,label:Text('Income'))],selected:{inc},onSelectionChanged:(v)=>refresh(() { inc = v.first; category = inc ? 'Salary' : 'Food'; })),
             const SizedBox(height:14),
             TextField(controller:title,decoration:const InputDecoration(labelText:'Description',prefixIcon:Icon(Icons.edit_note_rounded))),
             const SizedBox(height:10),
