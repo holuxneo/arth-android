@@ -138,7 +138,78 @@ class _HomePageState extends State<HomePage> {
   Widget _panel({required Widget child,EdgeInsets padding=const EdgeInsets.all(16)})=>Container(padding:padding,decoration:BoxDecoration(color:const Color(0xE8171717),borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white.withValues(alpha:.055)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.16),blurRadius:18,offset:const Offset(0,8))]),child:child);
   Widget _tag(String text)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFEEE7D8),borderRadius:BorderRadius.circular(20)),child:Text(text,style:const TextStyle(color:ink,fontSize:8,fontWeight:FontWeight.bold,letterSpacing:.5)));
   Widget _legend(String t,Color c)=>Row(children:[Container(width:7,height:7,decoration:BoxDecoration(color:c,shape:BoxShape.circle)),const SizedBox(width:5),Text(t,style:const TextStyle(color:muted,fontSize:10))]);
-  Widget _entryTile(Entry e)=>_panel(padding:const EdgeInsets.symmetric(horizontal:13,vertical:12),child:Row(children:[Container(width:36,height:36,decoration:BoxDecoration(color:const Color(0xFF29251F),borderRadius:BorderRadius.circular(11)),child:Icon(e.income?Icons.south_west:Icons.shopping_bag_outlined,color:gold,size:17)),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(e.title,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:12)),Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}',style:const TextStyle(color:muted,fontSize:10))])),Text('${e.income?'+':'−'}${money(e.amount)}',style:TextStyle(color:e.income?mint:const Color(0xFFE6A078),fontWeight:FontWeight.bold,fontSize:12))]));
+  Future<void> _manageEntry(Entry entry) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF211C17),
+      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: const Icon(Icons.edit_outlined, color: gold), title: const Text('Edit transaction'), onTap: () => Navigator.pop(ctx, 'edit')),
+        ListTile(leading: const Icon(Icons.delete_outline, color: orange), title: const Text('Delete transaction'), onTap: () => Navigator.pop(ctx, 'delete')),
+        ListTile(title: const Center(child: Text('Cancel')), onTap: () => Navigator.pop(ctx)),
+      ])),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'delete') {
+      setState(() => entries.remove(entry));
+      await _save();
+    } else if (action == 'edit') {
+      await _editEntry(entry);
+    }
+  }
+
+  Future<void> _editEntry(Entry entry) async {
+    final title = TextEditingController(text: entry.title);
+    final amount = TextEditingController(text: entry.amount.toString());
+    final result = await showDialog<Entry>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF211C17),
+        title: const Text('Edit transaction'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: title, decoration: const InputDecoration(labelText: 'Description')),
+          const SizedBox(height: 12),
+          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (₹)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            final value = double.tryParse(amount.text.trim());
+            if (title.text.trim().isEmpty || value == null || value <= 0) {
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Enter a description and valid amount.')));
+              return;
+            }
+            Navigator.pop(ctx, Entry(title.text.trim(), entry.category, value, entry.income, entry.date));
+          }, child: const Text('Save')),
+        ],
+      ),
+    );
+    title.dispose();
+    amount.dispose();
+    if (result != null) {
+      final index = entries.indexOf(entry);
+      if (index >= 0) {
+        setState(() => entries[index] = result);
+        await _save();
+      }
+    }
+  }
+
+  Widget _entryTile(Entry e) => InkWell(
+    borderRadius: BorderRadius.circular(20),
+    onTap: () => _manageEntry(e),
+    child: _panel(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12), child: Row(children: [
+      Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFF29251F), borderRadius: BorderRadius.circular(11)), child: Icon(e.income ? Icons.south_west : Icons.shopping_bag_outlined, color: gold, size: 17)),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}', style: const TextStyle(color: muted, fontSize: 10)),
+      ])),
+      Text('${e.income ? '+' : '−'}${money(e.amount)}', style: TextStyle(color: e.income ? mint : const Color(0xFFE6A078), fontWeight: FontWeight.bold, fontSize: 12)),
+      const SizedBox(width: 4),
+      const Icon(Icons.more_horiz, color: muted, size: 18),
+    ])),
+  );
+
   
   Widget _categories()=>ListView(padding:const EdgeInsets.fromLTRB(20,22,20,90),children:[
     const Text('Categories',style:TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
