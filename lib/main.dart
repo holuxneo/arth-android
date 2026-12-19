@@ -22,6 +22,16 @@ class Entry {
   factory Entry.fromJson(Map<String,dynamic> j) => Entry(j['title'],j['category'],(j['amount'] as num).toDouble(),j['income'],DateTime.parse(j['date']));
 }
 
+class RecurringItem {
+  RecurringItem({required this.id,required this.title,required this.category,required this.amount,required this.income,required this.frequency,required this.nextDue});
+  final String id,title,category,frequency;
+  final double amount;
+  final bool income;
+  DateTime nextDue;
+  Map<String,dynamic> toJson()=>{'id':id,'title':title,'category':category,'amount':amount,'income':income,'frequency':frequency,'nextDue':nextDue.toIso8601String()};
+  factory RecurringItem.fromJson(Map<String,dynamic> j)=>RecurringItem(id:j['id'],title:j['title'],category:j['category'],amount:(j['amount'] as num).toDouble(),income:j['income'],frequency:j['frequency'],nextDue:DateTime.parse(j['nextDue']));
+}
+
 class ArthApp extends StatelessWidget {
   const ArthApp({super.key});
   @override Widget build(BuildContext context) => MaterialApp(
@@ -50,6 +60,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<Entry> entries=[];
   Map<String,double> budgets={};
+  List<RecurringItem> recurringItems=[];
   int tab=0;
   bool ready=false;
   @override void initState(){super.initState();_load();}
@@ -57,6 +68,8 @@ class _HomePageState extends State<HomePage> {
     final p=await SharedPreferences.getInstance();
     final raw=p.getString('arth_entries_v1');
     if(raw!=null){try{entries=(jsonDecode(raw) as List).map((e)=>Entry.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){}}
+    final recurringRaw=p.getString('arth_recurring_v1');
+    if(recurringRaw!=null){try{recurringItems=(jsonDecode(recurringRaw) as List).map((e)=>RecurringItem.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){}}
     final budgetRaw=p.getString('arth_budgets_v1');
     if(budgetRaw!=null){try{budgets=(jsonDecode(budgetRaw) as Map<String,dynamic>).map((k,v)=>MapEntry(k,(v as num).toDouble()));}catch(_){}}
     if(mounted)setState(()=>ready=true);
@@ -64,6 +77,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> _save() async {
     final p=await SharedPreferences.getInstance();
     await p.setString('arth_entries_v1',jsonEncode(entries.map((e)=>e.toJson()).toList()));
+  }
+  Future<void> _saveRecurring() async {
+    final p=await SharedPreferences.getInstance();
+    await p.setString('arth_recurring_v1',jsonEncode(recurringItems.map((e)=>e.toJson()).toList()));
   }
   Future<void> _saveBudgets() async {
     final p=await SharedPreferences.getInstance();
@@ -94,6 +111,53 @@ class _HomePageState extends State<HomePage> {
     )));
     amount.dispose();
     if(value!=null){setState(()=>budgets[_budgetKey(selected)]=value);await _saveBudgets();}
+  }
+  DateTime _nextOccurrence(DateTime date,String frequency){
+    if(frequency=='Weekly')return date.add(const Duration(days:7));
+    if(frequency=='Every 2 weeks')return date.add(const Duration(days:14));
+    if(frequency=='Yearly')return DateTime(date.year+1,date.month,date.day);
+    final year=date.month==12?date.year+1:date.year;
+    final month=date.month==12?1:date.month+1;
+    final lastDay=DateTime(year,month+1,0).day;
+    return DateTime(year,month,date.day>lastDay?lastDay:date.day);
+  }
+  Future<void> _manageRecurring() async {
+    final title=TextEditingController();
+    final amount=TextEditingController();
+    String category='Home',frequency='Monthly';
+    DateTime due=DateTime.now();
+    bool inc=false;
+    final result=await showDialog<RecurringItem>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('Add recurring item'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        SegmentedButton<bool>(showSelectedIcon:false,segments:const [ButtonSegment(value:false,label:Text('Expense')),ButtonSegment(value:true,label:Text('Income'))],selected:{inc},onSelectionChanged:(v)=>refresh(() {inc=v.first;category=inc?'Salary':'Home';})),
+        const SizedBox(height:10),
+        TextField(controller:title,decoration:const InputDecoration(labelText:'Name')),
+        const SizedBox(height:10),
+        TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Amount (₹)')),
+        const SizedBox(height:10),
+        DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Category'),items:(inc?['Salary','Interest','Other']:['Home','Bills','Transport','Health','Shopping','Food','Other']).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>category=v??category)),
+        const SizedBox(height:10),
+        DropdownButtonFormField<String>(initialValue:frequency,decoration:const InputDecoration(labelText:'Frequency'),items:['Weekly','Every 2 weeks','Monthly','Yearly'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>frequency=v??frequency)),
+        ListTile(contentPadding:EdgeInsets.zero,title:const Text('Next due date'),subtitle:Text(due.day.toString()+'/'+due.month.toString()+'/'+due.year.toString()),trailing:const Icon(Icons.calendar_month_rounded),onTap:()async{final picked=await showDatePicker(context:ctx,initialDate:due,firstDate:DateTime(2020),lastDate:DateTime(2100));if(picked!=null)refresh(()=>due=picked);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:(){final value=double.tryParse(amount.text.trim());if(title.text.trim().isNotEmpty&&value!=null&&value>0){Navigator.pop(ctx,RecurringItem(id:DateTime.now().microsecondsSinceEpoch.toString(),title:title.text.trim(),category:category,amount:value,income:inc,frequency:frequency,nextDue:due));}},child:const Text('Save'))],
+    )));
+    title.dispose();amount.dispose();
+    if(result!=null){setState(()=>recurringItems.add(result));await _saveRecurring();}
+  }
+  Future<void> _markRecurringPaid(RecurringItem item) async {
+    setState((){
+      entries.insert(0,Entry(item.title,item.category,item.amount,item.income,DateTime.now()));
+      final today=DateTime.now();
+      do {item.nextDue=_nextOccurrence(item.nextDue,item.frequency);} while(!item.nextDue.isAfter(DateTime(today.year,today.month,today.day)));
+    });
+    await _save();await _saveRecurring();
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(item.title+' recorded; next due date updated.')));
+  }
+  Future<void> _deleteRecurring(RecurringItem item) async {
+    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete recurring item?'),content:Text('Remove '+item.title+'?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+    if(yes==true){setState(()=>recurringItems.remove(item));await _saveRecurring();}
   }
   double get income=>entries.where((e)=>e.income).fold(0,(s,e)=>s+e.amount);
   double get expenses=>entries.where((e)=>!e.income).fold(0,(s,e)=>s+e.amount);
@@ -294,16 +358,18 @@ class _HomePageState extends State<HomePage> {
   Widget _stat(String l,String v,Color c)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l,style:const TextStyle(fontSize:10,color:muted)),Text(v,style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:c))]);
 
   Widget _recurring()=>ListView(padding:const EdgeInsets.fromLTRB(20,24,20,120),children:[
-    const Text('Recurring',style:TextStyle(fontSize:29,fontWeight:FontWeight.w800,letterSpacing:-.8)),
+    Row(children:[const Expanded(child:Text('Recurring',style:TextStyle(fontSize:29,fontWeight:FontWeight.w800,letterSpacing:-.8))),FilledButton.icon(onPressed:()=>_manageRecurring(),icon:const Icon(Icons.add_rounded,size:18),label:const Text('Add'))]),
     const Text('Your regular money commitments',style:TextStyle(color:muted,fontSize:12)),
-    const SizedBox(height:22),
-    _glass(child:Column(children:[const Icon(Icons.autorenew_rounded,color:accent,size:34),const SizedBox(height:12),const Text('Coming into focus',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Manage EMIs, SIPs, rent and regular bills in one place.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)),const SizedBox(height:14),OutlinedButton(onPressed:()=>_transactionPopup(),child:const Text('Add transaction'))])),
-    const SizedBox(height:22),
-    const Text('Planned categories',style:TextStyle(fontSize:16,fontWeight:FontWeight.w700)),
-    const SizedBox(height:10),
-    _recurringRow(Icons.home_outlined,'Home loan EMI','Monthly'),
-    _recurringRow(Icons.trending_up_rounded,'SIP investments','Monthly'),
-    _recurringRow(Icons.receipt_long_outlined,'Utilities & bills','Monthly'),
+    const SizedBox(height:18),
+    if(recurringItems.isEmpty)_glass(child:Column(children:[const Icon(Icons.autorenew_rounded,color:accent,size:34),const SizedBox(height:12),const Text('No recurring items yet',style:TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:6),const Text('Add EMIs, SIPs, salary, rent or regular bills. Mark each one paid to record it automatically.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)),const SizedBox(height:14),OutlinedButton(onPressed:()=>_manageRecurring(),child:const Text('Add your first item'))]))
+    else ...recurringItems.map((item)=>Padding(padding:const EdgeInsets.only(bottom:10),child:_glass(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:(item.income?green:accent).withValues(alpha:.12),borderRadius:BorderRadius.circular(13)),child:Icon(item.income?Icons.south_west_rounded:Icons.autorenew_rounded,color:item.income?green:accent)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(item.title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700)),Text(item.category+' · '+item.frequency,style:const TextStyle(color:muted,fontSize:10))])),Text((item.income?'+':'−')+money(item.amount),style:TextStyle(fontWeight:FontWeight.w800,color:item.income?green:coral))]),
+      const SizedBox(height:8),
+      Row(children:[Expanded(child:Text('Next due · '+item.nextDue.day.toString()+'/'+item.nextDue.month.toString()+'/'+item.nextDue.year.toString(),style:const TextStyle(color:muted,fontSize:11))),IconButton(tooltip:'Delete',visualDensity:VisualDensity.compact,onPressed:()=>_deleteRecurring(item),icon:const Icon(Icons.delete_outline,size:18,color:coral))]),
+      SizedBox(width:double.infinity,child:FilledButton.tonal(onPressed:()=>_markRecurringPaid(item),child:const Text('Mark paid · record transaction'))),
+    ])))),
+    const SizedBox(height:8),
+    _glass(child:const Text('Marking an item paid adds it to transaction history and advances its next due date.',style:TextStyle(color:muted,fontSize:11))),
   ]);
   Widget _recurringRow(IconData i,String t,String f)=>Padding(padding:const EdgeInsets.only(bottom:9),child:_glass(padding:const EdgeInsets.all(14),child:Row(children:[Icon(i,color:accent),const SizedBox(width:12),Expanded(child:Text(t,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600))),Text(f,style:const TextStyle(color:muted,fontSize:10))])));
 }
