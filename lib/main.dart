@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const ink = Color(0xFF090909);
-const card = Color(0xFF171717);
-const gold = Color(0xFFE0B64E);
-const orange = Color(0xFFE77B28);
-const mint = Color(0xFF39B78C);
-const muted = Color(0xFF9B958C);
+const ink = Color(0xFFF7F3EA);
+const card = Color(0xFFFFFFFF);
+const gold = Color(0xFFC58A24);
+const orange = Color(0xFFD97735);
+const mint = Color(0xFF269B78);
+const muted = Color(0xFF81796D);
 
 void main() => runApp(const ArthApp());
 
@@ -27,11 +27,11 @@ class ArthApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Arth', debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      brightness: Brightness.dark, scaffoldBackgroundColor: ink,
-      colorScheme: const ColorScheme.dark(primary: gold, surface: card),
+      brightness: Brightness.light, scaffoldBackgroundColor: ink,
+      colorScheme: const ColorScheme.light(primary: gold, surface: card),
       fontFamily: 'Roboto',
       inputDecorationTheme: InputDecorationTheme(
-        filled: true, fillColor: const Color(0xFF25221E),
+        filled: true, fillColor: const Color(0xFFF3EEE4),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
       ),
     ),
@@ -66,7 +66,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _addEntry() async {
     final title = TextEditingController(), amount = TextEditingController();
     bool inc = false; String category = 'Food';
-    final result = await showModalBottomSheet<Entry>(context: context, isScrollControlled: true, backgroundColor: const Color(0xFF211C17),
+    final result = await showModalBottomSheet<Entry>(context: context, isScrollControlled: true, backgroundColor: const Color(0xFFFFFFFF),
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => Padding(
         padding: EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),
         child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.start,children:[
@@ -93,11 +93,11 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context)=>Scaffold(
     body: SafeArea(child:!ready?const Center(child:CircularProgressIndicator(color:gold)):Stack(children:[
-      const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(center:Alignment(-.9,-.85),radius:1.25,colors:[Color(0xFF604000),Color(0xFF351707),ink],stops:[0,.34,1])))),
+      const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(center:Alignment(-.9,-.85),radius:1.25,colors:[Color(0xFFFFF9EE),Color(0xFFF3E4CF),ink],stops:[0,.34,1])))),
       IndexedStack(index:tab,children:[_dashboard(),_categories(),_recurring()]),
     ])),
     floatingActionButton:ready&&tab!=2?FloatingActionButton(onPressed:_addEntry,backgroundColor:const Color(0xFFF2E8D5),foregroundColor:ink,child:const Icon(Icons.add)):null,
-    bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xF20C0C0C),indicatorColor:gold.withValues(alpha:.16),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
+    bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFFFDFBF7),indicatorColor:gold.withValues(alpha:.16),selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
       NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Overview'),
       NavigationDestination(icon:Icon(Icons.donut_large_rounded),label:'Categories'),
       NavigationDestination(icon:Icon(Icons.repeat_rounded),label:'Recurring'),
@@ -105,9 +105,9 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _dashboard()=>ListView(padding:const EdgeInsets.fromLTRB(20,18,20,90),children:[
-    Row(children:[const CircleAvatar(radius:19,backgroundColor:Color(0xFF6D5130),child:Icon(Icons.person_outline,color:Color(0xFFFFE8B5))),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Welcome back',style:TextStyle(fontWeight:FontWeight.w600)),Text('Your personal finance',style:TextStyle(color:muted,fontSize:11))])),IconButton(onPressed:(){},icon:const Icon(Icons.notifications_none_rounded))]),
+    Row(children:[const CircleAvatar(radius:19,backgroundColor:Color(0xFFEAD9BD),child:Icon(Icons.person_outline,color:Color(0xFF79551E))),const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Welcome back',style:TextStyle(fontWeight:FontWeight.w600)),Text('Your personal finance',style:TextStyle(color:muted,fontSize:11))])),IconButton(onPressed:(){},icon:const Icon(Icons.notifications_none_rounded))]),
     const SizedBox(height:22),
-    const Center(child:Text('TOTAL BALANCE',style:TextStyle(color:Color(0xFFC9BDA7),fontSize:10,letterSpacing:1.5))),
+    const Center(child:Text('TOTAL BALANCE',style:TextStyle(color:Color(0xFF81796D),fontSize:10,letterSpacing:1.5))),
     const SizedBox(height:7),
     Center(child:Text(money(income-expenses),style:const TextStyle(fontSize:35,fontWeight:FontWeight.w700,letterSpacing:-1))),
     const SizedBox(height:5),
@@ -135,13 +135,13 @@ class _HomePageState extends State<HomePage> {
   ]);
 
   Widget _miniBalance(String label,String value,Color color,IconData icon)=>_panel(padding:const EdgeInsets.all(14),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:color.withValues(alpha:.13),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:color,size:17)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:muted,fontSize:9,letterSpacing:1)),const SizedBox(height:4),Text(value,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold))]))]));
-  Widget _panel({required Widget child,EdgeInsets padding=const EdgeInsets.all(16)})=>Container(padding:padding,decoration:BoxDecoration(color:const Color(0xE8171717),borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white.withValues(alpha:.055)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.16),blurRadius:18,offset:const Offset(0,8))]),child:child);
-  Widget _tag(String text)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFEEE7D8),borderRadius:BorderRadius.circular(20)),child:Text(text,style:const TextStyle(color:ink,fontSize:8,fontWeight:FontWeight.bold,letterSpacing:.5)));
+  Widget _panel({required Widget child,EdgeInsets padding=const EdgeInsets.all(16)})=>Container(padding:padding,decoration:BoxDecoration(color:const Color(0xFFFFFFFF),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFFE9E1D4)),boxShadow:[BoxShadow(color:const Color(0xFF8B7658).withValues(alpha:.10),blurRadius:18,offset:const Offset(0,8))]),child:child);
+  Widget _tag(String text)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFF5E7CB),borderRadius:BorderRadius.circular(20)),child:Text(text,style:const TextStyle(color:ink,fontSize:8,fontWeight:FontWeight.bold,letterSpacing:.5)));
   Widget _legend(String t,Color c)=>Row(children:[Container(width:7,height:7,decoration:BoxDecoration(color:c,shape:BoxShape.circle)),const SizedBox(width:5),Text(t,style:const TextStyle(color:muted,fontSize:10))]);
   Future<void> _manageEntry(Entry entry) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF211C17),
+      backgroundColor: const Color(0xFFFFFFFF),
       builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(leading: const Icon(Icons.edit_outlined, color: gold), title: const Text('Edit transaction'), onTap: () => Navigator.pop(ctx, 'edit')),
         ListTile(leading: const Icon(Icons.delete_outline, color: orange), title: const Text('Delete transaction'), onTap: () => Navigator.pop(ctx, 'delete')),
@@ -163,7 +163,7 @@ class _HomePageState extends State<HomePage> {
     final result = await showDialog<Entry>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF211C17),
+        backgroundColor: const Color(0xFFFFFFFF),
         title: const Text('Edit transaction'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: title, decoration: const InputDecoration(labelText: 'Description')),
@@ -198,13 +198,13 @@ class _HomePageState extends State<HomePage> {
     borderRadius: BorderRadius.circular(20),
     onTap: () => _manageEntry(e),
     child: _panel(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12), child: Row(children: [
-      Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFF29251F), borderRadius: BorderRadius.circular(11)), child: Icon(e.income ? Icons.south_west : Icons.shopping_bag_outlined, color: gold, size: 17)),
+      Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFFF5F0E7), borderRadius: BorderRadius.circular(11)), child: Icon(e.income ? Icons.south_west : Icons.shopping_bag_outlined, color: gold, size: 17)),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}', style: const TextStyle(color: muted, fontSize: 10)),
       ])),
-      Text('${e.income ? '+' : '−'}${money(e.amount)}', style: TextStyle(color: e.income ? mint : const Color(0xFFE6A078), fontWeight: FontWeight.bold, fontSize: 12)),
+      Text('${e.income ? '+' : '−'}${money(e.amount)}', style: TextStyle(color: e.income ? mint : const Color(0xFFD97735), fontWeight: FontWeight.bold, fontSize: 12)),
       const SizedBox(width: 4),
       const Icon(Icons.more_horiz, color: muted, size: 18),
     ])),
@@ -264,7 +264,7 @@ class DonutPainter extends CustomPainter {
   @override void paint(Canvas c,Size s){
     final rect=Rect.fromLTWH(5,5,s.width-10,s.height-10);
     final p=Paint()..style=PaintingStyle.stroke..strokeWidth=19..strokeCap=StrokeCap.butt;
-    p.color=const Color(0xFF34302A);c.drawArc(rect,0,6.283,false,p);
+    p.color=const Color(0xFFE9E1D4);c.drawArc(rect,0,6.283,false,p);
     p.color=mint;c.drawArc(rect,-1.57,expenses==0?2.4:3.7,false,p);
     p.color=orange;c.drawArc(rect,2.13,expenses==0?1.1:1.8,false,p);
   }
