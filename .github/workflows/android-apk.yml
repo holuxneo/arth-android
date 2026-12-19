@@ -14,6 +14,7 @@ jobs:
         with:
           channel: stable
           cache: true
+      - run: flutter create --platforms=android --project-name arth .
       - run: flutter pub get
       - run: dart format lib test
       - run: flutter analyze
