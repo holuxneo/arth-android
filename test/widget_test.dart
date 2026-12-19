@@ -8,10 +8,22 @@ void main() {
     await tester.pumpWidget(const ArthApp());
     await tester.pumpAndSettle();
 
-    // Verify the current glass-dashboard branding and key overview sections.
     expect(find.text('ARTH'), findsOneWidget);
     expect(find.text('Your money, in focus'), findsOneWidget);
     expect(find.text('TOTAL BALANCE'), findsOneWidget);
     expect(find.text('Recorded cash flow · INR'), findsOneWidget);
+  });
+
+  testWidgets('Spending screen shows monthly budget controls', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ArthApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Spending').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.text('Category budgets'), findsOneWidget);
+    expect(find.text('Set budget'), findsOneWidget);
   });
 }
