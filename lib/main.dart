@@ -88,7 +88,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height:10),
             TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Amount (₹)',prefixIcon:Icon(Icons.currency_rupee_rounded))),
             const SizedBox(height:10),
-            DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category',prefixIcon:Icon(Icons.category_outlined)),items:(inc?['Salary','Interest','Gift','Other']:['Food','Home','Transport','Shopping','Bills','Health','Other']).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>category=v??category)),
+            DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Category',prefixIcon:Icon(Icons.category_outlined)),items:(inc?['Salary','Interest','Gift','Other']:['Food','Home','Transport','Shopping','Bills','Health','Other']).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>category=v??category)),
             const SizedBox(height:18),
             SizedBox(width:double.infinity,height:52,child:FilledButton(onPressed:(){
               final a=double.tryParse(amount.text.trim());
@@ -122,6 +122,7 @@ class _HomePageState extends State<HomePage> {
         title:const Text('Delete transaction?'),content:Text('Remove “${e.title}” from your records?'),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))],
       ));
+      if(!mounted)return;
       if(yes==true){setState(()=>entries.remove(e));await _save();}
     }
   }
