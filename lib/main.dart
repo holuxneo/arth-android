@@ -49,6 +49,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Entry> entries=[];
+  Map<String,double> budgets={};
   int tab=0;
   bool ready=false;
   @override void initState(){super.initState();_load();}
@@ -56,11 +57,43 @@ class _HomePageState extends State<HomePage> {
     final p=await SharedPreferences.getInstance();
     final raw=p.getString('arth_entries_v1');
     if(raw!=null){try{entries=(jsonDecode(raw) as List).map((e)=>Entry.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){}}
+    final budgetRaw=p.getString('arth_budgets_v1');
+    if(budgetRaw!=null){try{budgets=(jsonDecode(budgetRaw) as Map<String,dynamic>).map((k,v)=>MapEntry(k,(v as num).toDouble()));}catch(_){}}
     if(mounted)setState(()=>ready=true);
   }
   Future<void> _save() async {
     final p=await SharedPreferences.getInstance();
     await p.setString('arth_entries_v1',jsonEncode(entries.map((e)=>e.toJson()).toList()));
+  }
+  Future<void> _saveBudgets() async {
+    final p=await SharedPreferences.getInstance();
+    await p.setString('arth_budgets_v1',jsonEncode(budgets));
+  }
+  String _monthKey(DateTime d)=>'${d.year}-${d.month.toString().padLeft(2,'0')}';
+  String _budgetKey(String category)=>'${_monthKey(DateTime.now())}:$category';
+  Map<String,double> _currentBudgets()=>Map.fromEntries(budgets.entries.where((e)=>e.key.startsWith('${_monthKey(DateTime.now())}:')).map((e)=>MapEntry(e.key.split(':').last,e.value)));
+  Map<String,double> _monthCategoryTotals(){
+    final totals=<String,double>{};
+    for(final e in entries.where((e)=>!e.income&&e.date.year==DateTime.now().year&&e.date.month==DateTime.now().month)){totals[e.category]=(totals[e.category]??0)+e.amount;}
+    return totals;
+  }
+  double get monthExpenses=>_monthCategoryTotals().values.fold(0,(a,b)=>a+b);
+  double get monthIncome=>entries.where((e)=>e.income&&e.date.year==DateTime.now().year&&e.date.month==DateTime.now().month).fold(0,(s,e)=>s+e.amount);
+  Future<void> _manageBudget({String? initialCategory}) async {
+    const options=['Food','Home','Transport','Shopping','Bills','Health','Other'];
+    String selected=initialCategory??'Food';
+    final amount=TextEditingController(text:budgets[_budgetKey(selected)]?.toStringAsFixed(0)??'');
+    final value=await showDialog<double>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('Monthly category budget'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(initialValue:selected,decoration:const InputDecoration(labelText:'Category'),items:options.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)refresh(()=>{selected=v;amount.text=budgets[_budgetKey(selected)]?.toStringAsFixed(0)??'';});}),
+        const SizedBox(height:12),
+        TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Monthly limit (₹)',prefixIcon:Icon(Icons.currency_rupee_rounded))),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:(){final v=double.tryParse(amount.text.trim());if(v!=null&&v>0)Navigator.pop(ctx,v);},child:const Text('Save budget'))],
+    )));
+    amount.dispose();
+    if(value!=null){setState(()=>budgets[_budgetKey(selected)]=value);await _saveBudgets();}
   }
   double get income=>entries.where((e)=>e.income).fold(0,(s,e)=>s+e.amount);
   double get expenses=>entries.where((e)=>!e.income).fold(0,(s,e)=>s+e.amount);
@@ -212,24 +245,52 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(width:5),const Icon(Icons.more_horiz,color:muted,size:19),
   ])));
 
-  Widget _categories()=>ListView(padding:const EdgeInsets.fromLTRB(20,24,20,120),children:[
-    const Text('Spending',style:TextStyle(fontSize:29,fontWeight:FontWeight.w800,letterSpacing:-.8)),
-    const Text('A clearer view of where it goes',style:TextStyle(color:muted,fontSize:12)),
-    const SizedBox(height:22),
-    _glass(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Your expenses',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16)),
-      const SizedBox(height:18),
-      Row(children:[SizedBox(width:132,height:132,child:CustomPaint(painter:DonutPainter(expenses:expenses))),const SizedBox(width:22),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        _stat('Total spent',money(expenses),coral),const SizedBox(height:14),_stat('Transactions','${entries.where((e)=>!e.income).length}',green),const SizedBox(height:14),_stat('Budget','Not set',accent),
-      ]))]),
-    ])),
-    const SizedBox(height:24),
-    const Text('By category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700)),
-    const SizedBox(height:11),
-    if(_categoryTotals().isEmpty)_glass(child:const Text('Your spending breakdown will appear here.',style:TextStyle(color:muted,fontSize:12)))
-    else ..._categoryTotals().entries.map((e)=>Padding(padding:const EdgeInsets.only(bottom:9),child:_glass(padding:const EdgeInsets.all(14),child:Row(children:[const Icon(Icons.circle,color:coral,size:8),const SizedBox(width:11),Expanded(child:Text(e.key,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600))),Text(money(e.value),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800))])))),
-  ]);
-  Map<String,double> _categoryTotals(){final m=<String,double>{};for(final e in entries.where((e)=>!e.income)){m[e.category]=(m[e.category]??0)+e.amount;}return m;}
+  Widget _categories(){
+    final totals=_monthCategoryTotals();
+    final limits=_currentBudgets();
+    final categories=<String>{...totals.keys,...limits.keys}.toList()..sort();
+    final totalLimit=limits.values.fold(0.0,(a,b)=>a+b);
+    return ListView(padding:const EdgeInsets.fromLTRB(20,24,20,120),children:[
+      const Text('Spending',style:TextStyle(fontSize:29,fontWeight:FontWeight.w800,letterSpacing:-.8)),
+      Text('Your ${DateTime.now().month}/${DateTime.now().year} money overview',style:const TextStyle(color:muted,fontSize:12)),
+      const SizedBox(height:20),
+      _glass(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Expanded(child:Text('This month',style:TextStyle(fontWeight:FontWeight.w700,fontSize:16))),_pill('MONTHLY')]),
+        const SizedBox(height:16),
+        Row(children:[
+          Expanded(child:_stat('Spent',money(monthExpenses),coral)),
+          Expanded(child:_stat('Income',money(monthIncome),green)),
+          Expanded(child:_stat('Budget',totalLimit>0?money(totalLimit):'Not set',accent)),
+        ]),
+        if(totalLimit>0)...[
+          const SizedBox(height:15),
+          ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:(monthExpenses/totalLimit).clamp(0.0,1.0),minHeight:8,backgroundColor:ink.withValues(alpha:.08),color:monthExpenses>totalLimit?coral:green)),
+          const SizedBox(height:6),
+          Text('${(monthExpenses/totalLimit*100).round()}% of total budget used',style:const TextStyle(color:muted,fontSize:10)),
+        ],
+      ])),
+      const SizedBox(height:22),
+      Row(children:[const Expanded(child:Text('Category budgets',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700))),TextButton.icon(onPressed:()=>_manageBudget(),icon:const Icon(Icons.add_rounded,size:17),label:const Text('Set budget'))]),
+      if(categories.isEmpty)_glass(child:const Padding(padding:EdgeInsets.symmetric(vertical:18),child:Text('Add transactions and set monthly limits to see your spending insights.',style:TextStyle(color:muted,fontSize:12))))
+      else ...categories.map((category){
+        final spent=totals[category]??0;
+        final limit=limits[category]??0;
+        final progress=limit>0?(spent/limit).clamp(0.0,1.0):0.0;
+        final over=limit>0&&spent>limit;
+        return Padding(padding:const EdgeInsets.only(bottom:10),child:_glass(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[Expanded(child:Text(category,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700))),Text(money(spent),style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:over?coral:ink)),const SizedBox(width:8),IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_manageBudget(initialCategory:optionsForBudget(category)),icon:const Icon(Icons.tune_rounded,size:18,color:accent),tooltip:'Set category budget')]),
+          if(limit>0)...[
+            const SizedBox(height:5),
+            ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:progress,minHeight:7,backgroundColor:ink.withValues(alpha:.08),color:over?coral:green)),
+            const SizedBox(height:5),
+            Text(over?'Over budget by ${money(spent-limit)}':'${money(limit-spent)} left · ${money(limit)} limit',style:TextStyle(fontSize:10,color:over?coral:muted,fontWeight:FontWeight.w600)),
+          ] else const Text('No budget set',style:TextStyle(fontSize:10,color:muted)),
+        ])));
+      }),
+    ]);
+  }
+  String optionsForBudget(String category)=>['Food','Home','Transport','Shopping','Bills','Health','Other'].contains(category)?category:'Other';
+
   Widget _stat(String l,String v,Color c)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(l,style:const TextStyle(fontSize:10,color:muted)),Text(v,style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:c))]);
 
   Widget _recurring()=>ListView(padding:const EdgeInsets.fromLTRB(20,24,20,120),children:[
