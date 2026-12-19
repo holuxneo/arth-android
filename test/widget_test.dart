@@ -26,4 +26,19 @@ void main() {
     expect(find.text('Category budgets'), findsOneWidget);
     expect(find.text('Set budget'), findsOneWidget);
   });
+  testWidgets('Recurring screen opens the new item form', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ArthApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Recurring').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No recurring items yet'), findsOneWidget);
+
+    await tester.tap(find.text('Add your first item'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add recurring item'), findsOneWidget);
+    expect(find.text('Next due date'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  });
 }
