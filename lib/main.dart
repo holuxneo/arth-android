@@ -86,7 +86,7 @@ class _HomePageState extends State<HomePage> {
     final value=await showDialog<double>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
       title:const Text('Monthly category budget'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<String>(initialValue:selected,decoration:const InputDecoration(labelText:'Category'),items:options.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)refresh(()=>{selected=v;amount.text=budgets[_budgetKey(selected)]?.toStringAsFixed(0)??'';});}),
+        DropdownButtonFormField<String>(initialValue:selected,decoration:const InputDecoration(labelText:'Category'),items:options.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)refresh(() { selected=v; amount.text=budgets[_budgetKey(selected)]?.toStringAsFixed(0)??''; });}),
         const SizedBox(height:12),
         TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Monthly limit (₹)',prefixIcon:Icon(Icons.currency_rupee_rounded))),
       ]),
@@ -264,7 +264,7 @@ class _HomePageState extends State<HomePage> {
         ]),
         if(totalLimit>0)...[
           const SizedBox(height:15),
-          ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:(monthExpenses/totalLimit).clamp(0.0,1.0),minHeight:8,backgroundColor:ink.withValues(alpha:.08),color:monthExpenses>totalLimit?coral:green)),
+          ClipRRect(borderRadius:BorderRadius.circular(8),child:LinearProgressIndicator(value:(monthExpenses/totalLimit).clamp(0.0,1.0).toDouble(),minHeight:8,backgroundColor:ink.withValues(alpha:.08),color:monthExpenses>totalLimit?coral:green)),
           const SizedBox(height:6),
           Text('${(monthExpenses/totalLimit*100).round()}% of total budget used',style:const TextStyle(color:muted,fontSize:10)),
         ],
@@ -275,7 +275,7 @@ class _HomePageState extends State<HomePage> {
       else ...categories.map((category){
         final spent=totals[category]??0;
         final limit=limits[category]??0;
-        final progress=limit>0?(spent/limit).clamp(0.0,1.0):0.0;
+        final progress=limit>0?(spent/limit).clamp(0.0,1.0).toDouble():0.0;
         final over=limit>0&&spent>limit;
         return Padding(padding:const EdgeInsets.only(bottom:10),child:_glass(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[Expanded(child:Text(category,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700))),Text(money(spent),style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:over?coral:ink)),const SizedBox(width:8),IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_manageBudget(initialCategory:optionsForBudget(category)),icon:const Icon(Icons.tune_rounded,size:18,color:accent),tooltip:'Set category budget')]),
