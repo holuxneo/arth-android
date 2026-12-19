@@ -8,7 +8,9 @@ void main() {
     await tester.pumpWidget(const ArthApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    // Verify the current glass-dashboard branding and key overview sections.
+    expect(find.text('ARTH'), findsOneWidget);
+    expect(find.text('Your money, in focus'), findsOneWidget);
     expect(find.text('TOTAL BALANCE'), findsOneWidget);
     expect(find.text('Recorded cash flow · INR'), findsOneWidget);
   });
