@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -73,13 +72,13 @@ class _HomePageState extends State<HomePage> {
         child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.start,children:[
           const Text('New transaction',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
           const SizedBox(height:18),
-          SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Expense')),ButtonSegment(value:true,label:Text('Income'))],selected:{inc},onSelectionChanged:(v)=>refresh(()=>{inc=v.first,category=inc?'Salary':'Food'})),
+          SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Expense')),ButtonSegment(value:true,label:Text('Income'))],selected:{inc},onSelectionChanged:(v)=>refresh(() { inc = v.first; category = inc ? 'Salary' : 'Food'; })),
           const SizedBox(height:13),
           TextField(controller:title,decoration:const InputDecoration(labelText:'Description')),
           const SizedBox(height:10),
           TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Amount (₹)')),
           const SizedBox(height:10),
-          DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:(inc?['Salary','Interest','Gift','Other']:['Food','Home','Transport','Shopping','Bills','Health','Other']).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>category=v??category)),
+          DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'Category'),items:(inc?['Salary','Interest','Gift','Other']:['Food','Home','Transport','Shopping','Bills','Health','Other']).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>refresh(()=>category=v??category)),
           const SizedBox(height:18),
           SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
             final a=double.tryParse(amount.text.trim());
