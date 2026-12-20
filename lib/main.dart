@@ -371,7 +371,7 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height:8),
     _glass(child:const Text('Marking an item paid adds it to transaction history and advances its next due date.',style:TextStyle(color:muted,fontSize:11))),
   ]);
-  Widget _recurringRow(IconData i,String t,String f)=>Padding(padding:const EdgeInsets.only(bottom:9),child:_glass(padding:const EdgeInsets.all(14),child:Row(children:[Icon(i,color:accent),const SizedBox(width:12),Expanded(child:Text(t,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600))),Text(f,style:const TextStyle(color:muted,fontSize:10))])));
+
 }
 
 class GlassSheet extends StatelessWidget {
